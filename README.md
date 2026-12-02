@@ -118,20 +118,18 @@ feature-column information, and emotion class order.
 
 ### Decision-level fusion
 
-The system combines the two branches' class probability distributions
-using a weighted average:
+The system combines the two branches' class probability distributions using a weighted average:
 
-\[
-P\_{`\text{fused}`{=tex}}=`\alpha `{=tex}P\_{`\text{CNN}`{=tex}}+(1-`\alpha`{=tex})P\_{`\text{Geometry}`{=tex}}
-\]
+$$
+P_{\text{fused}} = \alpha P_{\text{CNN}} + (1-\alpha)P_{\text{Geometry}}
+$$
 
 Where:
 
--   (P\_{`\text{CNN}`{=tex}}) is the CNN probability distribution.
--   (P\_{`\text{Geometry}`{=tex}}) is the geometry branch probability
-    distribution.
--   (`\alpha`{=tex}) is the CNN weight.
--   (1-`\alpha`{=tex}) is the geometry weight.
+- $P_{\text{CNN}}$ is the CNN probability distribution.
+- $P_{\text{Geometry}}$ is the geometry branch probability distribution.
+- $\alpha$ is the CNN weight.
+- $1-\alpha$ is the geometry weight.
 
 The fusion configuration is stored in `results/fusion_config.json`. The
 configured weights should sum to 1.0.
