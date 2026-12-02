@@ -1,235 +1,564 @@
-# Facial Emotion Recognition – Geometry-Based Approach
+# Facial Emotion Recognition using CNN and Geometric Features with Decision-Level Fusion
 
-## 1. Project Overview
+A facial emotion recognition system that combines **facial appearance
+information learned by a Convolutional Neural Network (CNN)** with
+**geometric facial landmark features classified using Random Forest**.
+The two branches are combined using probability-based decision-level
+fusion and presented through a Streamlit web application.
 
-This project implements a geometry-based facial emotion recognition system using facial landmarks.
+## Table of Contents
 
-The system detects facial landmarks, extracts geometric information from facial features, and uses machine learning algorithms to classify facial expressions into emotion categories.
+-   [Project Overview](#project-overview)
+-   [Objectives](#objectives)
+-   [System Architecture](#system-architecture)
+-   [Dataset](#dataset)
+-   [Technology Stack](#technology-stack)
+-   [Methodology](#methodology)
+-   [Experimental Results](#experimental-results)
+-   [Web Application](#web-application)
+-   [Repository Structure](#repository-structure)
+-   [Model Files](#model-files)
+-   [Installation and Local Setup](#installation-and-local-setup)
+-   [Running the Application](#running-the-application)
+-   [Deployment and Model Hosting](#deployment-and-model-hosting)
+-   [Limitations](#limitations)
+-   [Future Improvements](#future-improvements)
+-   [Conclusion](#conclusion)
+-   [Links](#links)
 
-The geometry branch uses the **dlib 68-point facial landmark predictor** to identify important facial points and extract geometric features for emotion classification.
+## Project Overview
 
-## 2. Objectives
+Facial expressions provide useful visual cues about human emotions. This
+project explores facial emotion recognition by combining two
+complementary approaches:
 
-- Detect faces in facial expression images.
-- Extract 68 facial landmarks using dlib.
-- Calculate geometric features from facial landmarks.
-- Train machine learning classifiers for emotion recognition.
-- Evaluate model performance using classification metrics.
-- Study the effect of landmark quality and different facial regions on classification performance.
+1.  **Appearance-based recognition:** A CNN learns visual patterns from
+    facial images, such as expression-related texture and shape
+    patterns.
+2.  **Geometry-based recognition:** dlib detects 68 facial landmarks.
+    Geometric measurements derived from the landmarks are classified by
+    a Random Forest model.
 
-## 3. Dataset
+The predicted class probabilities from both branches are combined
+through **decision-level fusion**. If facial landmarks cannot be
+detected, the system can fall back to the CNN prediction.
 
-The project uses the **FER-2013 (Facial Expression Recognition 2013)** dataset.
+The application accepts an image of a face and displays the predicted
+emotion, confidence, branch predictions, and fusion information.
 
-The dataset contains facial expression images belonging to seven emotion categories:
+## Objectives
 
-1. Angry
-2. Disgust
-3. Fear
-4. Happy
-5. Sad
-6. Surprise
-7. Neutral
+-   Recognize facial expressions across seven emotion categories.
+-   Train an appearance-based CNN using FER-2013 facial images.
+-   Extract facial landmarks and engineered geometric features using
+    dlib.
+-   Train a machine-learning classifier for the geometry branch.
+-   Combine the branch predictions using decision-level probability
+    fusion.
+-   Evaluate the geometry branch using classification metrics and
+    experiments.
+-   Build a web interface for image-based emotion prediction.
+-   Deploy the application and host large model artifacts separately
+    from the source repository.
 
-The dataset is organized into training, validation, and test partitions.
+## System Architecture
 
-## 4. Technologies and Libraries
+``` text
+                         Input facial image
+                                  |
+                    Image preprocessing
+                                  |
+                   +--------------+--------------+
+                   |                             |
+           Appearance branch             Geometry branch
+                   |                             |
+             48 x 48 grayscale            dlib face detection
+                   |                             |
+                 CNN                    68 facial landmarks
+                   |                             |
+          CNN class probabilities      25 geometric features
+                                                 |
+                                          Feature scaler
+                                                 |
+                                          Random Forest
+                                                 |
+                                     Geometry probabilities
+                   |                             |
+                   +--------------+--------------+
+                                  |
+                       Decision-level fusion
+                                  |
+                         Predicted emotion
+                                  |
+                         Streamlit interface
+```
 
-- **Python** – Main programming language
-- **dlib** – Face detection and 68-point facial landmark prediction
-- **OpenCV** – Image processing
-- **NumPy** – Numerical operations
-- **Pandas** – Data manipulation and CSV handling
-- **Scikit-learn** – Machine learning models and evaluation
-- **Matplotlib and Seaborn** – Data visualization
-- **Joblib** – Model serialization and loading
-- **Jupyter Notebook** – Development environment
+### Appearance branch --- CNN
 
-## 5. Methodology
+The CNN is trained on FER-2013 facial images. Its input is a **48 × 48
+grayscale image** and it produces probabilities for the seven emotion
+classes.
 
-The geometry-based emotion recognition pipeline consists of the following steps:
+The saved CNN model is:
 
-### Step 1: Face Detection
+`models/appearance_cnn_fixed.keras`
 
-The dlib frontal face detector identifies faces in the input images.
+### Geometry branch --- dlib and Random Forest
 
-### Step 2: Facial Landmark Extraction
+The geometry branch uses the pretrained dlib 68-point facial landmark
+predictor to locate facial points around the eyebrows, eyes, nose,
+mouth, and jawline.
 
-The pretrained dlib 68-point shape predictor identifies important facial landmarks around the eyes, eyebrows, nose, mouth, and jawline.
+The landmark coordinates are used to calculate **25 engineered geometric
+features**. The features are scaled and passed to a trained Random
+Forest classifier, which produces emotion probabilities.
 
-### Step 3: Geometric Feature Extraction
+The geometry model artifact contains the trained model, scaler,
+feature-column information, and emotion class order.
 
-Geometric measurements are calculated using facial landmark coordinates.
+### Decision-level fusion
 
-These measurements represent facial structure and expression-related changes.
+The system combines the two branches' class probability distributions
+using a weighted average:
 
-The final geometry-based feature representation contains 25 features.
+\[
+P\_{`\text{fused}`{=tex}}=`\alpha `{=tex}P\_{`\text{CNN}`{=tex}}+(1-`\alpha`{=tex})P\_{`\text{Geometry}`{=tex}}
+\]
 
-### Step 4: Data Preparation
+Where:
 
-The extracted landmarks and geometric features are processed and organized into datasets for model training and evaluation.
+-   (P\_{`\text{CNN}`{=tex}}) is the CNN probability distribution.
+-   (P\_{`\text{Geometry}`{=tex}}) is the geometry branch probability
+    distribution.
+-   (`\alpha`{=tex}) is the CNN weight.
+-   (1-`\alpha`{=tex}) is the geometry weight.
 
-### Step 5: Model Training
+The fusion configuration is stored in `results/fusion_config.json`. The
+configured weights should sum to 1.0.
 
-Machine learning classifiers, including Support Vector Machine (SVM) and Random Forest, are used for emotion classification.
+When geometry prediction is unavailable because a face or landmarks
+cannot be detected, the system uses the CNN-only fallback.
 
-### Step 6: Evaluation
+## Dataset
 
-The models are evaluated using metrics such as:
+The project uses the **FER-2013 (Facial Expression Recognition 2013)**
+dataset.
 
-- Accuracy
-- Macro F1-score
-- Weighted F1-score
-- Classification reports
-- Confusion matrices
+The dataset contains seven emotion classes:
 
-Additional experiments investigate facial-region contributions, landmark quality, robustness, and inference latency.
+1.  Angry
+2.  Disgust
+3.  Fear
+4.  Happy
+5.  Sad
+6.  Surprise
+7.  Neutral
 
-## 6. Experimental Results
+Dataset partition sizes used in the project:
 
-### Landmark Extraction
+  Partition     Images
+  ----------- --------
+  Training      28,709
+  Test           7,178
 
-| Metric | Result |
-|---|---:|
-| Official test images | 7,178 |
-| Successfully extracted test samples | 5,378 |
-| Landmark extraction coverage | 74.92% |
+The CNN uses 48 × 48 grayscale facial images. The geometry branch
+extracts landmarks and geometric features from images where dlib
+successfully detects and predicts the face landmarks.
 
-### Random Forest Test Performance
+> The dataset itself is not included in this repository. Obtain FER-2013
+> from its authorized source and place it in the expected local data
+> directory.
 
-The following results are calculated on successfully processed test images.
+## Technology Stack
 
-| Metric | Result |
-|---|---:|
-| Accuracy | 56.32% |
-| Macro F1-score | 0.5180 |
-| Weighted F1-score | 0.5531 |
+  -----------------------------------------------------------------------
+  Technology                          Purpose
+  ----------------------------------- -----------------------------------
+  Python                              Main programming language
 
-When failed face detections are also counted as incorrect predictions, the overall test accuracy is approximately **42.2%**.
+  TensorFlow / Keras                  CNN training and inference
 
-### Facial Region Ablation
+  dlib                                Face detection and 68-point
+                                      landmark prediction
 
-The experiments investigate the contribution of different facial regions.
+  OpenCV                              Image loading, resizing, grayscale
+                                      conversion, and processing
 
-| Facial Region | Macro F1-score |
-|---|---:|
-| Lower face (mouth and jaw) | 0.4497 |
-| Upper face | 0.3485 |
-| Nose | 0.3154 |
+  NumPy                               Numerical operations
 
-The combined 25-feature geometry model achieved the best validation macro F1-score of **0.4947** among the evaluated feature configurations.
+  Pandas                              Feature data preparation
 
-## 7. Project Structure
+  Scikit-learn                        Random Forest, scaling, and
+                                      evaluation
 
-```text
+  Joblib                              Saving and loading the geometry
+                                      model
+
+  Matplotlib / Seaborn                Visualizations and evaluation plots
+
+  Streamlit                           Web application
+
+  Hugging Face Hub                    Hosting and downloading large model
+                                      artifacts
+
+  Jupyter Notebook                    Experimentation and model
+                                      development
+  -----------------------------------------------------------------------
+
+## Methodology
+
+### 1. Data preparation
+
+FER-2013 images are organized into training, validation, and test
+partitions. The CNN uses grayscale images resized to 48 × 48 pixels.
+
+### 2. CNN training
+
+A CNN is trained to learn appearance-based emotion features from the
+facial images. Training uses multiple epochs and validation performance
+to select the best checkpoint.
+
+### 3. Landmark extraction
+
+The geometry pipeline uses dlib's frontal face detector and pretrained
+68-point shape predictor. Landmark coordinates are extracted for images
+where detection succeeds.
+
+### 4. Geometric feature engineering
+
+Measurements derived from landmark coordinates represent relationships
+and distances between facial regions. The final geometry representation
+contains 25 features.
+
+### 5. Random Forest classification
+
+The geometry features are scaled and supplied to a Random Forest
+classifier. The classifier predicts a probability for each emotion
+class.
+
+### 6. Probability alignment and fusion
+
+The CNN and geometry probabilities are aligned to the same seven emotion
+labels and combined using the configured fusion weights.
+
+### 7. Prediction and fallback
+
+The application returns a fused prediction when geometry is available.
+If geometry detection fails, it returns the CNN prediction.
+
+## Experimental Results
+
+### Geometry branch --- FER-2013 test set
+
+The dlib geometry branch was evaluated on the official test partition.
+
+  -----------------------------------------------------------------------
+  Metric                                                           Result
+  ------------------------------ ----------------------------------------
+  Official test images                                              7,178
+
+  Successfully extracted                                            5,378
+  landmark samples               
+
+  Landmark extraction coverage                                     74.92%
+
+  Random Forest accuracy on                                        56.32%
+  successfully processed samples 
+
+  Macro F1-score                                                   0.5180
+
+  Weighted F1-score                                                0.5531
+
+  Overall accuracy counting                           Approximately 42.2%
+  failed detections as incorrect 
+  -----------------------------------------------------------------------
+
+The 56.32% accuracy is calculated only on images where landmark
+extraction succeeded. The approximately 42.2% result counts failed
+detections as incorrect across the full test set.
+
+### Geometry facial-region experiment
+
+  Facial region                  Macro F1-score
+  ---------------------------- ----------------
+  Lower face (mouth and jaw)             0.4497
+  Upper face                             0.3485
+  Nose                                   0.3154
+
+The combined 25-feature geometry model achieved a best validation macro
+F1-score of **0.4947** among the evaluated feature configurations.
+
+### CNN branch
+
+  Metric                                  Result
+  -------------------------- -------------------
+  Training images                         28,709
+  Input size                   48 × 48 grayscale
+  Training epochs                             40
+  Best validation accuracy     63.85% (epoch 39)
+
+**Note:** 63.85% is the best validation accuracy. It should not be
+reported as CNN test accuracy. A separately completed CNN test
+evaluation is required before making a test-accuracy claim.
+
+### Interpretation
+
+The experiments show that geometry-based features can provide useful
+expression information, but landmark extraction does not succeed for
+every test image. The appearance branch can provide a prediction when
+geometry is unavailable. Fusion is intended to combine complementary
+information; the final fusion performance should be reported only after
+evaluation on a held-out test set using the same preprocessing and class
+ordering as training.
+
+## Web Application
+
+The project includes a Streamlit application for image-based facial
+emotion recognition.
+
+The interface supports:
+
+-   Uploading a facial image.
+-   Displaying the uploaded image.
+-   Predicting an emotion using the fusion system.
+-   Showing CNN, geometry, and fused predictions when available.
+-   Displaying confidence and class probability information.
+-   Showing the fusion weights and CNN-only fallback status.
+
+The app loads the model through Streamlit's resource cache so model
+artifacts can be reused across app reruns.
+
+## Repository Structure
+
+``` text
 MiniProject/
-│
+├── artifacts/
+├── cache/
 ├── assets/
-│   └── shape_predictor_68_face_landmarks.dat
-│
+│   ├── shape_predictor_68_face_landmarks.dat
+│   └── style.css
 ├── data/
 │   ├── FER-2013/
 │   ├── manifests/
 │   └── processed/
-│
 ├── demo_images/
-│
+├── fusion/
+│   └── Decision_Level_Fusion.ipynb
 ├── models/
+│   ├── appearance_cnn_fixed.keras
 │   └── dlib_geometry_model_expanded.joblib
-│
 ├── results/
+│   ├── fusion_config.json
 │   ├── audits/
 │   ├── experiments/
 │   └── predictions/
-│
+├── app.py
+├── fusion_model.py
+├── Emotion_Recognition_CNN.ipynb
 ├── Geometry_Branch.ipynb
-├── requirements.txt
 ├── README.md
-├── .gitignore
-└── shape_predictor_68_face_landmarks.dat.bz2
+├── requirements.txt
+├── packages.txt
+├── static/
+└── .gitignore
 ```
 
-## 8. Installation and Setup
+Large model artifacts and the dlib predictor are hosted separately and
+may be downloaded by `fusion_model.py` when they are not available
+locally. Exact local folders may include additional notebooks, generated
+reports, and experiment outputs.
+
+## Model Files
+
+The system uses the following artifacts:
+
+  -----------------------------------------------------------------------------
+  File                                      Purpose
+  ----------------------------------------- -----------------------------------
+  `appearance_cnn_fixed.keras`              Trained appearance-based CNN
+
+  `dlib_geometry_model_expanded.joblib`     Geometry Random Forest, scaler,
+                                            feature metadata, and class labels
+
+  `shape_predictor_68_face_landmarks.dat`   Pretrained dlib 68-point landmark
+                                            predictor
+
+  `fusion_config.json`                      Fusion weights and emotion class
+                                            configuration
+  -----------------------------------------------------------------------------
+
+The geometry model and CNN must use compatible emotion class ordering
+for probability fusion. The geometry feature count is 25, and the CNN
+expects an input shape of 48 × 48 × 1.
+
+## Installation and Local Setup
 
 ### Prerequisites
 
-- Python 3.x
-- pip
-- Jupyter Notebook or Visual Studio Code
+-   Python 3.12 recommended for the deployment environment
+-   Git
+-   pip
+-   A supported Windows, Linux, or macOS environment
 
-### Step 1: Clone the Repository
+### 1. Clone the repository
 
-```bash
-git clone <https://github.com/satyanandadey/facial-emotion-recognition.git>
-cd MiniProject
+``` bash
+git clone https://github.com/satyanandadey/facial-emotion-recognition.git
+cd facial-emotion-recognition
 ```
 
-### Step 2: Install Dependencies
+### 2. Create and activate a virtual environment
 
-```bash
+Windows:
+
+``` bash
+python -m venv .venv
+.venv\Scripts\activate
+```
+
+Linux / macOS:
+
+``` bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+### 3. Install dependencies
+
+``` bash
 pip install -r requirements.txt
 ```
 
-**Note:** dlib may require additional installation or build dependencies depending on the operating system and Python environment.
+Some packages, particularly dlib, may require platform-specific
+dependencies. The deployment requirements use a compatible dlib binary
+package for the hosted environment.
 
-### Step 3: Prepare the Landmark Predictor
+### 4. Prepare the model artifacts
 
-The project uses the pretrained dlib 68-point facial landmark predictor.
+The application can download the required public model artifacts from
+the Hugging Face model repository when they are not present locally.
 
-The required file is:
+For offline use, place the required model files in their expected
+folders:
 
-```text
+``` text
+models/appearance_cnn_fixed.keras
+models/dlib_geometry_model_expanded.joblib
 assets/shape_predictor_68_face_landmarks.dat
+results/fusion_config.json
 ```
 
-The notebook includes logic to download and extract the compressed predictor file when necessary.
+### 5. Prepare the dataset for training
 
-### Step 4: Prepare the Dataset
+Place FER-2013 in the directory structure expected by the notebooks,
+typically under:
 
-Place the FER-2013 dataset in:
-
-```text
+``` text
 data/FER-2013/
 ```
 
-Ensure that its directory structure matches the paths expected by the notebook.
+The dataset is needed for training and reproducing experiments. It is
+not required for ordinary inference if the pretrained artifacts are
+available.
 
-### Step 5: Run the Notebook
+## Running the Application
 
-Open `Geometry_Branch.ipynb` in Jupyter Notebook or VS Code.
+From the project root, run:
 
-Run the notebook cells sequentially, starting from the first section.
-
-Run it with `MiniProject/` as the working directory so that the relative project paths resolve correctly.
-
-## 9. Saved Model
-
-The trained geometry-based model is saved at:
-
-```text
-models/dlib_geometry_model_expanded.joblib
+``` bash
+streamlit run app.py
 ```
 
-The saved model can be loaded using Joblib for subsequent predictions without retraining.
+Streamlit will print a local URL in the terminal. Open that URL in a
+browser, upload an image containing a face, and run the prediction.
 
-## 10. Limitations
+## Deployment and Model Hosting
 
-- Landmark extraction does not succeed for every image.
-- Facial expressions can be difficult to distinguish using geometric measurements alone.
-- Variations in head pose, lighting, occlusion, and facial structure can affect landmark detection and classification.
-- The geometry-based approach may not capture all the visual information available in facial images.
+### GitHub
 
-## 11. Conclusion
+The source code, notebooks, application, configuration, and selected
+experiment outputs are maintained in the GitHub repository:
 
-This project demonstrates a geometry-based approach to facial emotion recognition using dlib facial landmarks and machine learning.
+[Facial Emotion Recognition ---
+GitHub](https://github.com/satyanandadey/facial-emotion-recognition)
 
-The experiments show that geometric information from different facial regions contributes differently to emotion classification. The combined geometric feature representation performs better than the individual facial-region configurations evaluated.
+Large model files are excluded from Git to avoid storing large binary
+artifacts in the source repository.
 
-Although the approach provides an interpretable way to study facial expressions, landmark detection failures and the limited representation of facial appearance remain important challenges.
+### Hugging Face
 
----
+Large trained model artifacts are hosted in the Hugging Face repository:
 
-**Project:** Facial Emotion Recognition  
-**Approach:** Geometry-Based Facial Landmark Analysis  
-**Dataset:** FER-2013  
-**Framework:** Python and Scikit-learn
+[Facial Emotion Recognition Models --- Hugging
+Face](https://huggingface.co/satyananada/facial-emotion-recognition-models)
+
+The model loader uses `huggingface_hub` to retrieve the required files
+when they are not available locally. The repository should remain
+accessible to the deployment environment.
+
+### Streamlit Community Cloud
+
+The web application is deployed at:
+
+[Open the Facial Emotion Recognition
+App](https://facial-emotion-recognition-hz.streamlit.app/)
+
+The deployment uses `app.py` as the main entry point and installs
+dependencies from `requirements.txt`. System packages required by the
+deployment are listed in `packages.txt`.
+
+## Limitations
+
+-   dlib landmark extraction fails on some images, resulting in geometry
+    unavailability.
+-   Geometry-only classification cannot represent all appearance
+    information in facial images.
+-   Expressions can be subtle and may overlap between emotion
+    categories.
+-   Head pose, lighting, occlusion, image quality, and facial
+    differences can affect detection and classification.
+-   CNN validation accuracy is not equivalent to test accuracy or
+    real-world accuracy.
+-   The final fusion performance depends on consistent preprocessing,
+    class ordering, and evaluation on unseen data.
+-   Emotion recognition from a single image is an estimate and should
+    not be treated as a definitive statement about a person's internal
+    emotional state.
+
+## Future Improvements
+
+-   Complete and document a separate CNN test-set evaluation.
+-   Evaluate the fused model on a held-out test set and compare it with
+    each individual branch.
+-   Verify CNN preprocessing consistency between training and
+    deployment.
+-   Analyze fusion weights and performance by emotion class.
+-   Improve robustness to landmark detection failures and varied face
+    poses.
+-   Optimize inference memory and latency for concurrent users.
+-   Add additional evaluation on varied real-world images while
+    considering privacy and dataset bias.
+
+## Conclusion
+
+This project implements a facial emotion recognition pipeline that
+combines CNN-based appearance learning with dlib-based geometric feature
+analysis. The geometry branch uses 68 facial landmarks and 25 engineered
+features with a Random Forest classifier. The CNN learns visual features
+from 48 × 48 grayscale FER-2013 images. Their class probabilities are
+combined through decision-level fusion, with CNN-only fallback when
+geometry cannot be computed.
+
+The project includes model development notebooks, saved model artifacts,
+a fusion module, and a Streamlit web application. It demonstrates an
+end-to-end workflow from dataset preparation and feature extraction to
+model inference and web deployment.
+
+## Links
+
+-   **GitHub repository:**
+    https://github.com/satyanandadey/facial-emotion-recognition
+-   **Hugging Face model repository:**
+    https://huggingface.co/satyananada/facial-emotion-recognition-models
+-   **Live Streamlit app:**
+    https://facial-emotion-recognition-hz.streamlit.app/
